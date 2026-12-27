@@ -1,0 +1,37 @@
+#!/bin/bash
+# Build a local Arch package from this checkout without publishing it.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p build
+work=$(mktemp -d "$PWD/build/package.XXXXXX")
+mkdir "$work/sumly"
+cp -r CMakeLists.txt LICENSE src share tests "$work/sumly/"
+cd "$work"
+cat >PKGBUILD <<'PKG'
+pkgname=sumly
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Calculator and unit converter for Omarchy'
+arch=(x86_64)
+url='https://github.com/markallisongit/sumly'
+license=(MIT)
+depends=('qt6-base>=6.12' qt6-declarative qt6-svg)
+makedepends=(cmake)
+options=(!debug)
+
+build() {
+  cmake -S "$startdir/sumly" -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release
+  cmake --build build --parallel 4
+}
+
+check() {
+  ctest --test-dir build --output-on-failure --no-tests=error
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+}
+PKG
+PKGDEST="$work" BUILDDIR="$work" makepkg
+cp sumly-*.pkg.tar.zst ../sumly-x86_64.pkg.tar.zst
+echo "Package ready in build/sumly-x86_64.pkg.tar.zst"
