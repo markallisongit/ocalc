@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Sumly
+GenericName=Calculator
+Comment=Calculate and convert units
+Comment[da]=Beregn og omregn enheder
+Comment[ar]=احسب وحوّل الوحدات
+Keywords=Scientific;Converter;Math;
+Exec=sumly
+Icon=sumly
+Terminal=false
+Categories=Utility;Calculator;
+StartupWMClass=sumly
