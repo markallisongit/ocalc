@@ -7,75 +7,88 @@
 namespace {
 struct Unit {
   const char *symbol;
+  const char *name;
   double scale;
   double zero = 0;
 };
 const QVector<QVector<Unit>> groups = {
-    {{"km", 1000},
-     {"mi", 1609.344},
-     {"m", 1},
-     {"cm", .01},
-     {"mm", .001},
-     {"µm", 1e-6},
-     {"nm", 1e-9},
-     {"in", .0254},
-     {"ft", .3048},
-     {"yd", .9144},
-     {"nmi", 1852}},
-    {{"km/h", 1 / 3.6},
-     {"mph", .44704},
-     {"m/s", 1},
-     {"ft/s", .3048},
-     {"kn", 1852. / 3600}},
-    {{"°C", 1}, {"°F", 5. / 9, 32}, {"K", 1, 273.15}},
-    {{"kg", 1},
-     {"lb", .45359237},
-     {"g", .001},
-     {"mg", 1e-6},
-     {"oz", .028349523125},
-     {"st", 6.35029318},
-     {"t", 1000}},
-    {{"L", 1},
-     {"US gal", 3.785411784},
-     {"UK gal", 4.54609},
-     {"mL", .001},
-     {"m³", 1000},
-     {"US fl oz", .0295735295625},
-     {"US cup", .2365882365},
-     {"US pt", .473176473}},
-    {{"m²", 1},
-     {"ft²", .09290304},
-     {"km²", 1e6},
-     {"cm²", .0001},
-     {"ha", 10000},
-     {"acre", 4046.8564224},
-     {"mi²", 2589988.110336},
-     {"in²", .00064516}},
-    {{"h", 3600},
-     {"min", 60},
-     {"s", 1},
-     {"ms", .001},
-     {"d", 86400},
-     {"wk", 604800}},
-    {{"GB", 1e9},
-     {"GiB", 1073741824},
-     {"bit", .125},
-     {"B", 1},
-     {"kB", 1000},
-     {"KiB", 1024},
-     {"MB", 1e6},
-     {"MiB", 1048576},
-     {"TB", 1e12},
-     {"TiB", 1099511627776}},
-    {{"kJ", 1000}, {"kcal", 4184}, {"J", 1}, {"Wh", 3600}, {"kWh", 3600000}},
-    {{"bar", 1e5},
-     {"psi", 6894.757293168},
-     {"Pa", 1},
-     {"kPa", 1000},
-     {"atm", 101325},
-     {"Torr", 101325. / 760}},
-    {{"°", M_PI / 180}, {"rad", 1}, {"grad", M_PI / 200}, {"turn", 2 * M_PI}},
-    {{"kW", 1000}, {"hp", 745.699871582}, {"W", 1}, {"MW", 1e6}}};
+    {{"km", QT_TR_NOOP("Kilometres"), 1000},
+     {"mi", QT_TR_NOOP("Miles"), 1609.344},
+     {"m", QT_TR_NOOP("Metres"), 1},
+     {"cm", QT_TR_NOOP("Centimetres"), .01},
+     {"mm", QT_TR_NOOP("Millimetres"), .001},
+     {"µm", QT_TR_NOOP("Micrometres"), 1e-6},
+     {"nm", QT_TR_NOOP("Nanometres"), 1e-9},
+     {"in", QT_TR_NOOP("Inches"), .0254},
+     {"ft", QT_TR_NOOP("Feet"), .3048},
+     {"yd", QT_TR_NOOP("Yards"), .9144},
+     {"nmi", QT_TR_NOOP("Nautical miles"), 1852}},
+    {{"km/h", QT_TR_NOOP("Kilometres per hour"), 1 / 3.6},
+     {"mph", QT_TR_NOOP("Miles per hour"), .44704},
+     {"m/s", QT_TR_NOOP("Metres per second"), 1},
+     {"ft/s", QT_TR_NOOP("Feet per second"), .3048},
+     {"kn", QT_TR_NOOP("Knots"), 1852. / 3600}},
+    {{"°C", QT_TR_NOOP("Celsius"), 1},
+     {"°F", QT_TR_NOOP("Fahrenheit"), 5. / 9, 32},
+     {"K", QT_TR_NOOP("Kelvin"), 1, 273.15}},
+    {{"kg", QT_TR_NOOP("Kilograms"), 1},
+     {"lb", QT_TR_NOOP("Pounds"), .45359237},
+     {"g", QT_TR_NOOP("Grams"), .001},
+     {"mg", QT_TR_NOOP("Milligrams"), 1e-6},
+     {"oz", QT_TR_NOOP("Ounces"), .028349523125},
+     {"st", QT_TR_NOOP("Stones"), 6.35029318},
+     {"t", QT_TR_NOOP("Tonnes"), 1000}},
+    {{"L", QT_TR_NOOP("Litres"), 1},
+     {"US gal", QT_TR_NOOP("US gallons"), 3.785411784},
+     {"UK gal", QT_TR_NOOP("Imperial gallons"), 4.54609},
+     {"mL", QT_TR_NOOP("Millilitres"), .001},
+     {"m³", QT_TR_NOOP("Cubic metres"), 1000},
+     {"US fl oz", QT_TR_NOOP("US fluid ounces"), .0295735295625},
+     {"US cup", QT_TR_NOOP("US cups"), .2365882365},
+     {"US pt", QT_TR_NOOP("US pints"), .473176473}},
+    {{"m²", QT_TR_NOOP("Square metres"), 1},
+     {"ft²", QT_TR_NOOP("Square feet"), .09290304},
+     {"km²", QT_TR_NOOP("Square kilometres"), 1e6},
+     {"cm²", QT_TR_NOOP("Square centimetres"), .0001},
+     {"ha", QT_TR_NOOP("Hectares"), 10000},
+     {"acre", QT_TR_NOOP("Acres"), 4046.8564224},
+     {"mi²", QT_TR_NOOP("Square miles"), 2589988.110336},
+     {"in²", QT_TR_NOOP("Square inches"), .00064516}},
+    {{"h", QT_TR_NOOP("Hours"), 3600},
+     {"min", QT_TR_NOOP("Minutes"), 60},
+     {"s", QT_TR_NOOP("Seconds"), 1},
+     {"ms", QT_TR_NOOP("Milliseconds"), .001},
+     {"d", QT_TR_NOOP("Days"), 86400},
+     {"wk", QT_TR_NOOP("Weeks"), 604800}},
+    {{"GB", QT_TR_NOOP("Gigabytes"), 1e9},
+     {"GiB", QT_TR_NOOP("Gibibytes"), 1073741824},
+     {"bit", QT_TR_NOOP("Bits"), .125},
+     {"B", QT_TR_NOOP("Bytes"), 1},
+     {"kB", QT_TR_NOOP("Kilobytes"), 1000},
+     {"KiB", QT_TR_NOOP("Kibibytes"), 1024},
+     {"MB", QT_TR_NOOP("Megabytes"), 1e6},
+     {"MiB", QT_TR_NOOP("Mebibytes"), 1048576},
+     {"TB", QT_TR_NOOP("Terabytes"), 1e12},
+     {"TiB", QT_TR_NOOP("Tebibytes"), 1099511627776}},
+    {{"kJ", QT_TR_NOOP("Kilojoules"), 1000},
+     {"kcal", QT_TR_NOOP("Kilocalories"), 4184},
+     {"J", QT_TR_NOOP("Joules"), 1},
+     {"Wh", QT_TR_NOOP("Watt-hours"), 3600},
+     {"kWh", QT_TR_NOOP("Kilowatt-hours"), 3600000}},
+    {{"bar", QT_TR_NOOP("Bar"), 1e5},
+     {"psi", QT_TR_NOOP("Pounds per square inch"), 6894.757293168},
+     {"Pa", QT_TR_NOOP("Pascals"), 1},
+     {"kPa", QT_TR_NOOP("Kilopascals"), 1000},
+     {"atm", QT_TR_NOOP("Atmospheres"), 101325},
+     {"Torr", QT_TR_NOOP("Torr"), 101325. / 760}},
+    {{"°", QT_TR_NOOP("Degrees"), M_PI / 180},
+     {"rad", QT_TR_NOOP("Radians"), 1},
+     {"grad", QT_TR_NOOP("Gradians"), M_PI / 200},
+     {"turn", QT_TR_NOOP("Turns"), 2 * M_PI}},
+    {{"kW", QT_TR_NOOP("Kilowatts"), 1000},
+     {"hp", QT_TR_NOOP("Horsepower"), 745.699871582},
+     {"W", QT_TR_NOOP("Watts"), 1},
+     {"MW", QT_TR_NOOP("Megawatts"), 1e6}}};
 QString fmt(double x, int precision = 14) {
   return QString::number(x, 'g', precision);
 }
@@ -106,14 +119,35 @@ QStringList Backend::units() const {
     list << QString::fromUtf8(u.symbol);
   return list;
 }
-QString Backend::output() const {
-  auto a = groups[category][from], b = groups[category][to];
+QStringList Backend::names() const {
+  QStringList list;
+  for (const auto &unit : groups[category])
+    list << QCoreApplication::translate("Backend", unit.name);
+  return list;
+}
+void Backend::editSide(bool bottom) {
+  if (mode != 2 || bottom == reverse)
+    return;
+  const double value = converted();
+  if (!std::isfinite(value))
+    return;
+  reverse = bottom;
+  enter(value);
+  emit changed();
+}
+double Backend::converted() const {
+  auto a = groups[category][reverse ? to : from],
+       b = groups[category][reverse ? from : to];
   double x = states[2].entry.toDouble();
   if (from == to)
-    return fmt(x);
+    return x;
   double y = (x - a.zero) * a.scale / b.scale + b.zero;
   if (category == 2 && std::abs(y) < 1e-12)
     y = 0;
+  return y;
+}
+QString Backend::output() const {
+  const double y = converted();
   return std::isfinite(y) ? fmt(y, 10) : tr("Overflow");
 }
 QString Backend::display() const {
@@ -133,15 +167,19 @@ QString Backend::expression() const {
 void Backend::select(int field, int index) {
   if (field == 0 && index >= 0 && index < 3)
     mode = index;
-  if (field == 1 && index >= 0 && index < groups.size()) {
+  if (field == 1 && index != category && index >= 0 && index < groups.size()) {
     category = index;
+    reverse = false;
     from = 0;
     to = 1;
+    emit unitsChanged();
   }
   if (index >= 0 && index < groups[category].size()) {
-    if (field == 2)
+    if ((field == 2 && index == to) || (field == 3 && index == from))
+      std::swap(from, to);
+    else if (field == 2)
       from = index;
-    if (field == 3)
+    else if (field == 3)
       to = index;
   }
   emit changed();
@@ -194,6 +232,11 @@ void Backend::process(QString k) {
   if (k == "clearHistory") {
     history.clear();
     results.clear();
+    return;
+  }
+  if (k == "00" && mode == 2) {
+    process("0");
+    process("0");
     return;
   }
   if (k == "swap") {

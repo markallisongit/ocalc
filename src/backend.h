@@ -14,7 +14,9 @@ class Backend : public QObject {
   Q_PROPERTY(int category MEMBER category NOTIFY changed)
   Q_PROPERTY(int from MEMBER from NOTIFY changed)
   Q_PROPERTY(int to MEMBER to NOTIFY changed)
-  Q_PROPERTY(QStringList units READ units NOTIFY changed)
+  Q_PROPERTY(QStringList units READ units NOTIFY unitsChanged)
+  Q_PROPERTY(bool reverse MEMBER reverse NOTIFY changed)
+  Q_PROPERTY(QStringList names READ names NOTIFY unitsChanged)
   Q_PROPERTY(QString output READ output NOTIFY changed)
 public:
   int mode = 0, category = 0, from = 0, to = 1;
@@ -23,7 +25,10 @@ public:
   QString display() const;
   QString expression() const;
   QStringList units() const;
+  bool reverse = false;
+  QStringList names() const;
   QString output() const;
+  Q_INVOKABLE void editSide(bool bottom);
   Q_INVOKABLE void select(int field, int index);
   Q_INVOKABLE void press(QString key);
   Q_INVOKABLE void copy();
@@ -31,6 +36,7 @@ public:
   Q_INVOKABLE void recall(int index);
 signals:
   void changed();
+  void unitsChanged();
 
 private:
   struct Step {
@@ -46,6 +52,7 @@ private:
   State states[3];
   double memory = 0;
   QStringList results;
+  double converted() const;
   void process(QString key);
   void enter(double value);
 };

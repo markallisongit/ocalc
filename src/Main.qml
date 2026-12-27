@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
@@ -8,7 +9,7 @@ ApplicationWindow {
     width: 416
     height: 614
     minimumWidth: 320
-    minimumHeight: 470
+    minimumHeight: 365
     visible: true
     title: "Sumly"
     color: theme.background
@@ -19,9 +20,9 @@ ApplicationWindow {
 
     readonly property bool rtl: Qt.locale(translator.language).textDirection === Qt.RightToLeft
     readonly property int mode: backend.mode
-    onModeChanged: if (help.visible) help.close()
+    onModeChanged: { copied.stop(); if (help.visible) help.close() }
     readonly property bool converting: mode === 2
-    readonly property int base: theme.textSize
+    readonly property int base: Math.round(theme.textSize * Math.max(1, Math.min(1.6, Math.min(width, height) / 660)))
     readonly property color fg: theme.foreground
     readonly property color accent: theme.accent
     readonly property color paper: theme.background
@@ -60,9 +61,12 @@ ApplicationWindow {
          "10ˣ","4","5","6","−",
          "log","1","2","3","+",
          inverse?"eˣ":"ln","±","0",".","="] :
-        ["7","8","9","⌫","4","5","6","C","1","2","3","±","0",".","swap","copy"]
+        ["7","8","9","⌫","4","5","6","C","1","2","3","±","0",".","00","copy"]
 
     function act(k: string) {
+        if (k === "swap") spin.restart()
+        if (k === "=" && !converting) settle.restart()
+        if (k !== "copy") copied.stop()
         if (k === "2nd") inverse = !inverse
         else if (k === "copy") {
             backend.copy()
@@ -134,6 +138,82 @@ ApplicationWindow {
             elide: Text.ElideLeft
         }
     }
+    readonly property bool wide: width >= 640 && width >= height * 1.12
+    readonly property int margin: Math.round(Math.min(42, Math.max(12, Math.min(width,height)*0.037)))
+    readonly property var modes: [qsTr("Standard"),qsTr("Scientific"),qsTr("Convert")]
+    readonly property var glyphs: [
+        "M4 7h6M7 4v6M14 7h6M5 15l4 4M9 15l-4 4M14 15h6M14 19h6",
+        "M19 4H6l7 8-7 8h13",
+        "M3 8h17l-4-4M21 16H4l4 4"]
+    readonly property string clockIcon: "M3 5v5h5M3 10a9 9 0 1 1 1 7M12 7v5l4 2"
+    readonly property string copyIcon: "M9 9h11v12H9zM15 5V3H4v12h1"
+    readonly property string checkIcon: "M4 12l5 5L20 6"
+    Shortcut { sequence: "Ctrl+M"; onActivated: showList(5) }
+    Shortcut { sequence: "Ctrl+I"; enabled: converting && !help.visible; onActivated: backend.editSide(!backend.reverse) }
+    Shortcut { sequence: "Ctrl+R"; enabled: converting && !help.visible; onActivated: act("swap") }
+    component Glyph: Item {
+        id: icon
+        implicitWidth: base+6
+        implicitHeight: implicitWidth
+        property string path
+        property color stroke: ink
+        width: base + 6
+        height: width
+        Shape {
+            width: 24
+            height: 24
+            scale: icon.width/24
+            transformOrigin: Item.TopLeft
+            ShapePath {
+                strokeColor: icon.stroke
+                strokeWidth: 1.85
+                fillColor: "transparent"
+                capStyle: ShapePath.RoundCap
+                joinStyle: ShapePath.RoundJoin
+                PathSvg { path: icon.path }
+            }
+        }
+    }
+    component Picker: Key {
+        id: pick
+        property int menu
+        property string mark
+        property bool alignedRight: false
+        height: Math.max(34,base*2.6)
+        onClicked: showList(menu)
+        contentItem: Item {
+            Row {
+                anchors.verticalCenter: parent.verticalCenter
+                x: (pick.alignedRight !== win.rtl) ? parent.width-width : 0
+                spacing: 6
+                Glyph {
+                    visible: pick.mark !== ""
+                    path: pick.mark
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+                Text {
+                    text: pick.text
+                    color: pick.tone
+                    width: Math.min(implicitWidth,Math.max(1,pick.width-(pick.mark ? base+18 : 6)-arrow.width))
+                    font.pixelSize: pick.size
+                    font.weight: Font.DemiBold
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 10
+                    elide: Text.ElideRight
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+                Glyph {
+                    id: arrow
+                    path: "M6 9l6 6 6-6"
+                    stroke: pick.hovered ? ink : muted
+                    width: base+2
+                    anchors.verticalCenter: parent.verticalCenter
+                    rotation: help.opened && field===pick.menu ? 180 : 0
+                    Behavior on rotation { NumberAnimation { duration: 140 } }
+                }
+            }
+        }
+    }
     component Readout: Text {
         color: fg
         horizontalAlignment: Text.AlignRight
@@ -144,201 +224,295 @@ ApplicationWindow {
         minimumPixelSize: 12
         elide: Text.ElideLeft
         textFormat: Text.PlainText
-        TapHandler { enabled: !converting; onTapped: act("copy") }
+    }
+    component Tool: Key {
+        id: tool
+        property string mark
+        width: Math.max(36,base*2.6)
+        height: width
+        contentItem: Item {
+            Glyph { anchors.centerIn: parent; path: tool.mark; stroke: tool.hovered ? ink : tool.tone }
+        }
+        Accessible.name: text
+        ToolTip.visible: hovered
+        ToolTip.delay: 500
+        ToolTip.text: text
+    }
+    component Rule: Rectangle {
+        height: 1
+        width: parent.width
+        color: mix(fg,0.135)
     }
     Item {
         id: frame
-        anchors.centerIn: parent
-        width: Math.min(parent.width-32, Math.max(480,parent.height*0.94))
-        height: Math.min(parent.height-28,850)
+        anchors.fill: parent
+        anchors.margins: margin
         LayoutMirroring.enabled: win.rtl
         LayoutMirroring.childrenInherit: true
         Item {
-            id: tabs
+            id: panel
             anchors.left: parent.left
-            width: parent.width-46
-            height: 42
-            Row {
-                anchors.fill: parent
-                Repeater {
-                    model: [qsTr("Standard"),qsTr("Scientific"),qsTr("Convert")]
-                    Key {
-                        required property int index
-                        required property string modelData
-                        width: tabs.width/3
-                        height: tabs.height
-                        text: modelData
-                        tone: mode === index ? ink : muted
-                        strong: mode === index
-                        onClicked: backend.select(0,index)
-                    }
-                }
-            }
-            Rectangle {
-                width: tabs.width/3 - 12
-                height: 2
-                color: accent
-                y: tabs.height-2
-                x: 6 + (win.rtl ? 2-mode : mode)*tabs.width/3
-                Behavior on x { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
-            }
-        }
-        Key {
-            anchors.right: parent.right
-            width: 40
-            height: tabs.height
-            text: converting ? "?" : ""
-            Canvas {
-                visible: !converting
-                width: 22
-                height: 22
-                anchors.centerIn: parent
-                property color stroke: muted
-                onStrokeChanged: requestPaint()
-                onPaint: {
-                    const ctx = getContext("2d")
-                    ctx.reset()
-                    ctx.strokeStyle = stroke
-                    ctx.lineWidth = 1.8
-                    ctx.lineCap = "round"
-                    ctx.lineJoin = "round"
-                    ctx.beginPath()
-                    ctx.arc(11,11,8.5,Math.PI*0.92,Math.PI*2.05,false)
-                    ctx.arc(11,11,8.5,Math.PI*0.05,Math.PI*0.78,false)
-                    ctx.moveTo(2.4,5)
-                    ctx.lineTo(2.4,9.2)
-                    ctx.lineTo(6.6,9.2)
-                    ctx.moveTo(11,6)
-                    ctx.lineTo(11,11)
-                    ctx.lineTo(14.5,13)
-                    ctx.stroke()
-                }
-            }
-            Accessible.name: converting ? qsTr("Shortcuts") : qsTr("History")
-            size: converting ? base+4 : base+11
-            tone: muted
-            onClicked: showList(converting?0:4)
-            ToolTip.visible: hovered
-            ToolTip.delay: 500
-            ToolTip.text: Accessible.name
-        }
-        Rectangle { width: parent.width; y: tabs.height; height: 1; color: mix(fg,0.13) }
-        Item {
-            id: body
-            anchors.top: tabs.bottom
-            anchors.topMargin: 10
-            anchors.bottom: parent.bottom
-            width: parent.width
-            NumberAnimation { id: fade; target: body; property: "opacity"; from: 0.46; to: 1; duration: 150; easing.type: Easing.OutQuad }
-            Connections { target: win; function onModeChanged() { fade.restart() } }
+            width: wide ? Math.round(parent.width*0.425)-margin : parent.width
+            height: wide ? parent.height : grid.y - 6
             Item {
-                visible: !converting
-                width: parent.width-20
-                anchors.horizontalCenter: parent.horizontalCenter
-                height: grid.y-44
-                Readout {
-                    width: parent.width
-                    height: parent.height*0.3
-                    text: copied.running ? qsTr("Copied") : backend.expression
-                    color: muted
-                    font.pixelSize: base+3
-                    anchors.bottom: number.top
-                }
-                Readout {
-                    id: number
-                    width: parent.width
-                    height: parent.height*0.64
-                    anchors.bottom: parent.bottom
-                    text: backend.display
-                }
-            }
-            Row {
-                visible: !converting
-                anchors.bottom: grid.top
-                anchors.bottomMargin: 6
+                id: header
                 width: parent.width
-                height: 34
-                Repeater {
-                    model: ["MC","MR","M+","M−","MS"]
-                    Key {
-                        required property string modelData
-                        width: body.width/5
-                        height: 34
-                        size: base-1
-                        text: modelData
-                        enabled: backend.stored || (text!=="MC" && text!=="MR")
-                        tone: text==="MR" ? ink : muted
-                        onClicked: act(text)
-                    }
+                height: Math.max(36,base*2.6)
+                Picker {
+                    objectName: "modePicker"
+                    anchors.left: parent.left
+                    width: Math.min(220, parent.width*(converting ? 0.51 : 0.65))
+                    text: modes[mode]
+                    size: base+2
+                    mark: glyphs[mode]
+                    menu: 5
                 }
-            }
-            Column {
-                visible: converting
-                width: parent.width
-                height: grid.y-12
-                spacing: 6
-                Key {
-                    width: parent.width
-                    height: Math.min(44,parent.height*0.24)
-                    text: categories[backend.category]+"  ▾"
+                Picker {
+                    visible: converting
+                    width: parent.width*0.47
+                    anchors.right: parent.right
+                    alignedRight: true
+                    text: categories[backend.category]
+                    menu: 1
                     tone: ink
-                    strong: true
-                    fill: mix(accent,0.1)
-                    onClicked: showList(1)
                 }
-                Repeater {
-                    model: 2
-                    Item {
-                        required property int index
-                        width: body.width
-                        height: (grid.y-24-Math.min(44,(grid.y-12)*0.24))/2
-                        Key {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width*0.28
-                            height: Math.min(parent.height,46)
-                            text: backend.units[index ? backend.to : backend.from]+"  ▾"
-                            fill: mix(fg,0.07)
-                            onClicked: showList(2+index)
-                        }
-                        Readout {
-                            width: parent.width*0.68
-                            height: parent.height
-                            anchors.right: parent.right
-                            text: index ? backend.output : backend.display
-                            color: index ? ink : fg
-                            font.pixelSize: base*3
-                        }
+                Row {
+                    visible: !converting
+                    anchors.right: parent.right
+                    spacing: 6
+                    Tool {
+                        text: copied.running ? qsTr("Copied") : qsTr("Copy")
+                        mark: copied.running ? checkIcon : copyIcon
+                        tone: copied.running ? ink : muted
+                        onClicked: act("copy")
+                    }
+                    Tool {
+                        text: qsTr("History")
+                        mark: clockIcon
+                        tone: muted
+                        onClicked: showList(4)
                     }
                 }
             }
-            Grid {
-                id: grid
+            Item {
+                id: content
+                anchors.top: header.bottom
                 anchors.bottom: parent.bottom
                 width: parent.width
-                height: parent.height * (mode===0 ? 0.69 : converting ? 0.55 : 0.74)
-                columns: mode===1 ? 5 : 4
-                spacing: mode===1 ? 5 : 6
-                LayoutMirroring.enabled: false
-                Repeater {
-                    model: pad
-                    Key {
-                        required property string modelData
-                        readonly property bool numeric: "0123456789.±".includes(modelData)
-                        readonly property bool primary: modelData==="=" || modelData==="copy" || (modelData==="2nd" && inverse)
-                        readonly property bool op: "+−×÷".includes(modelData) || modelData==="swap"
-                        objectName: "key"+modelData
-                        width: (grid.width-(grid.columns-1)*grid.spacing)/grid.columns
-                        height: (grid.height+grid.spacing)/(pad.length/grid.columns)-grid.spacing
-                        text: modelData==="copy" ? (copied.running ? "✓" : qsTr("Copy")) :
-                              modelData==="swap" ? "⇅" : modelData==="^" ? "xʸ" : modelData
-                        Accessible.name: modelData==="swap" ? qsTr("Swap units") : text
-                        fill: primary ? accent : op ? mix(accent,0.17) : mix(fg,numeric?0.115:0.055)
-                        tone: primary ? theme.accentForeground : op || modelData==="DEG" || modelData==="RAD" ? ink :
-                              modelData==="C" ? clearInk : fg
-                        size: modelData==="copy" ? base : base+(op || text==="="?12:numeric?8:mode===1?1:4)
-                        strong: primary || modelData==="C"
-                        onClicked: act(modelData)
+                NumberAnimation { id: reveal; target: content; property: "opacity"; from: 0.32; to: 1; duration: 155; easing.type: Easing.OutCubic }
+                Connections { target: win; function onModeChanged() { reveal.restart() } }
+                Item {
+                    id: screen
+                    visible: !converting
+                    width: parent.width
+                    height: wide ? parent.height*0.54 : memory.y
+                    Item {
+                        width: parent.width
+                        height: Math.min(parent.height,base*(wide?10:7.5))
+                        anchors.verticalCenter: parent.verticalCenter
+                        Readout {
+                            width: parent.width
+                            height: parent.height*0.28
+                            text: backend.expression
+                            color: muted
+                            font.pixelSize: base*(wide?1.45:1.14)
+                        }
+                        Readout {
+                            width: parent.width
+                            height: parent.height*0.72
+                            anchors.bottom: parent.bottom
+                            text: backend.display
+                            transform: Translate { id: lift }
+                            NumberAnimation { id: settle; target: lift; property: "y"; from: 5; to: 0; duration: 145; easing.type: Easing.OutCubic }
+                            font.pixelSize: base*(wide?6.6:4.5)
+                            TapHandler { onTapped: act("copy") }
+                        }
                     }
+                }
+                Row {
+                    id: memory
+                    visible: !converting
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+                    height: Math.min(content.height*0.34,base*(wide?3.5:2.45))
+                    Repeater {
+                        model: ["MC","MR","M+","M−","MS"]
+                        Key {
+                            required property string modelData
+                            width: memory.width/5
+                            height: memory.height
+                            size: base
+                            text: modelData
+                            enabled: backend.stored || (text!=="MC" && text!=="MR")
+                            tone: text==="MR" ? ink : muted
+                            onClicked: act(text)
+                        }
+                    }
+                }
+                Item {
+                    id: recent
+                    visible: !converting && wide && backend.history.length>0
+                    width: parent.width
+                    anchors.top: screen.bottom
+                    anchors.bottom: memory.top
+                    Rule {}
+                    Text {
+                        color: muted
+                        font.pixelSize: base
+                        font.weight: Font.Medium
+                        text: qsTr("History")
+                        height: base*2.7
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                    Key {
+                        anchors.right: parent.right
+                        width: base*4
+                        height: base*2.7
+                        text: qsTr("Clear")
+                        tone: ink
+                        onClicked: act("clearHistory")
+                    }
+                    ListView {
+                        width: parent.width
+                        y: base*2.7
+                        height: parent.height-y-2
+                        clip: true
+                        model: visible ? backend.history : []
+                        ScrollBar.vertical: ScrollBar {}
+                        delegate: Key {
+                            required property string modelData
+                            required property int index
+                            width: ListView.view.width
+                            height: base*2.8
+                            text: modelData
+                            onClicked: backend.recall(index)
+                            contentItem: Item {
+                                Readout {
+                                    width: parent.width*0.55
+                                    height: parent.height
+                                    horizontalAlignment: Text.AlignLeft
+                                    color: muted
+                                    text: modelData.slice(0,modelData.lastIndexOf(" = "))
+                                    font.pixelSize: base*1.1
+                                }
+                                Readout {
+                                    width: parent.width*0.42
+                                    height: parent.height
+                                    anchors.right: parent.right
+                                    text: modelData.slice(modelData.lastIndexOf(" = ")+3)
+                                    font.pixelSize: base*1.3
+                                }
+                            }
+                        }
+                    }
+                    Rule { anchors.bottom: parent.bottom }
+                }
+                Item {
+                    id: conversion
+                    visible: converting
+                    anchors.fill: parent
+                    readonly property bool stacked: height>260
+                    Repeater {
+                        model: 2
+                        Item {
+                            required property int index
+                            readonly property bool active: backend.reverse === (index===1)
+                            readonly property int unit: index ? backend.to : backend.from
+                            width: conversion.width
+                            height: conversion.height/2
+                            y: index*height
+                            Item {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width
+                                height: conversion.stacked ? Math.min(parent.height-24,base*8.2) : parent.height
+                                Picker {
+                                    objectName: "unit"+index
+                                    alignedRight: conversion.stacked
+                                    width: conversion.stacked ? parent.width : parent.width*0.44
+                                    height: conversion.stacked ? parent.height*0.32 : parent.height*0.8
+                                    y: conversion.stacked ? 0 : parent.height*0.1
+                                    text: backend.names[unit] || ""
+                                    size: base+1
+                                    menu: 2+index
+                                    tone: muted
+                                }
+                                Readout {
+                                    id: amount
+                                    objectName: "value"+index
+                                    width: (conversion.stacked ? parent.width : parent.width*0.54)-8
+                                    anchors.rightMargin: 8
+                                    height: conversion.stacked ? parent.height*0.68 : parent.height*0.86
+                                    anchors.right: parent.right
+                                    anchors.verticalCenter: conversion.stacked ? undefined : parent.verticalCenter
+                                    anchors.bottom: conversion.stacked ? parent.bottom : undefined
+                                    font.pixelSize: base*(conversion.stacked?4.8:2.7)
+                                    text: active ? backend.display : backend.output
+                                    color: active ? fg : ink
+                                    Behavior on color { ColorAnimation { duration: 130 } }
+                                    TapHandler { onTapped: backend.editSide(index===1) }
+                                    HoverHandler { cursorShape: Qt.IBeamCursor }
+                                    Rectangle {
+                                        width: 2
+                                        height: Math.min(amount.height*0.66,amount.contentHeight*0.8)
+                                        anchors.left: parent.right
+                                        anchors.leftMargin: 5
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        color: ink
+                                        opacity: active ? 0.8 : 0
+                                        Behavior on opacity { NumberAnimation { duration: 135 } }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Rule { anchors.verticalCenter: parent.verticalCenter }
+                    Tool {
+                        id: swap
+                        objectName: "swap"
+                        anchors.centerIn: parent
+                        text: qsTr("Swap units")
+                        mark: "M7 20V4L3 8M17 4v16l4-4"
+                        fill: mix(accent,0.14)
+                        tone: ink
+                        width: Math.min(conversion.height*0.28,base*2.9)
+                        onClicked: act("swap")
+                        RotationAnimation { id: spin; target: swap; property: "rotation"; from: 0; to: 180; duration: 185; easing.type: Easing.OutCubic }
+                    }
+                }
+            }
+        }
+        Grid {
+            id: grid
+            anchors.bottom: parent.bottom
+            objectName: "pad"
+            x: wide && !win.rtl ? parent.width-width : 0
+            width: wide ? parent.width-panel.width-2*margin : parent.width
+            height: wide ? parent.height : parent.height * (converting ? 0.54 : mode===1 ? 0.69 : 0.65)
+            columns: mode===1 ? 5 : 4
+            spacing: Math.max(4,Math.round(Math.min(width,height)*(mode===1 ? 0.012 : 0.016)))
+            LayoutMirroring.enabled: false
+            NumberAnimation { id: appear; target: grid; property: "opacity"; from: 0.52; to: 1; duration: 140; easing.type: Easing.OutQuad }
+            Connections { target: win; function onModeChanged() { appear.restart() } }
+            Repeater {
+                model: pad
+                Key {
+                    required property string modelData
+                    readonly property bool numeric: "0123456789.±".includes(modelData) || modelData==="00"
+                    readonly property bool primary: modelData==="=" || modelData==="copy" || (modelData==="2nd" && inverse)
+                    readonly property bool op: "+−×÷".includes(modelData)
+                    objectName: "key"+modelData
+                    width: (grid.width-(grid.columns-1)*grid.spacing)/grid.columns
+                    height: (grid.height+grid.spacing)/(pad.length/grid.columns)-grid.spacing
+                    text: modelData==="copy" ? (copied.running ? "✓" : qsTr("Copy")) :
+                          modelData==="^" ? "xʸ" : modelData
+                    Accessible.name: text
+                    fill: primary ? accent : op ? mix(accent,0.17) : mix(fg,numeric?0.115:0.055)
+                    tone: primary ? theme.accentForeground : op || modelData==="DEG" || modelData==="RAD" ? ink :
+                          modelData==="C" ? clearInk : fg
+                    size: Math.round(base * (modelData==="copy" ? 1.12 :
+                          op || text==="=" ? 2.05 : numeric ? 1.72 : mode===1 ? 1.1 : 1.3))
+                    strong: primary || modelData==="C"
+                    onClicked: act(modelData)
                 }
             }
         }
@@ -347,29 +521,50 @@ ApplicationWindow {
     function showList(n: int) {
         if (help.visible && field===n) { help.close(); return }
         field=n
-        list.positionViewAtBeginning()
         help.open()
+        list.currentIndex = Math.max(0,help.selection)
+        list.positionViewAtIndex(list.currentIndex,ListView.Contain)
+        list.forceActiveFocus()
+    }
+    function choose(index: int) {
+        if (index<0) return
+        copied.stop()
+        if (field===4) backend.recall(index)
+        else if (field) backend.select(field===5 ? 0 : field,index)
+        help.close()
     }
     Popup {
         id: help
         objectName: "help"
-        anchors.centerIn: parent
-        width: frame.width
-        height: Math.min(frame.height,112+list.count*44)
+        readonly property int selection: [-1,backend.category,backend.from,backend.to,-1,mode][field]
+        readonly property bool menu: field===5 || field===1
+        width: Math.min(frame.width,menu ? Math.max(248,base*16) : base*29)
+        height: Math.min(frame.height-(menu?header.height:0),(menu?16:62)+Math.max(1,list.count)*rowHeight)
+        readonly property int rowHeight: Math.max(40,base*2.8)
+        x: menu ? margin+panel.x+((field===1)!==win.rtl ? panel.width-width : 0) : (win.width-width)/2
+        y: menu ? margin+header.height : (win.height-height)/2
         modal: true
         focus: true
-        padding: 14
-        background: Rectangle { color: paper; radius: theme.radius; border.color: mix(fg,0.24) }
+        padding: 8
+        dim: !menu
+        enter: Transition {
+            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 115 }
+            NumberAnimation { property: "scale"; from: 0.98; to: 1; easing.type: Easing.OutCubic; duration: 140 }
+        }
+        exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: 85 } }
+        background: Rectangle { color: mix(fg,0.045); radius: theme.radius; border.color: mix(fg,0.21) }
         contentItem: ColumnLayout {
             LayoutMirroring.enabled: win.rtl
             LayoutMirroring.childrenInherit: true
             RowLayout {
+                visible: !help.menu
                 Text {
+                    Layout.leftMargin: 10
                     Layout.fillWidth: true
                     color: ink
-                    font.pixelSize: base+2
+                    font.pixelSize: base+1
                     font.bold: true
-                    text: [qsTr("Shortcuts"),qsTr("Convert"),qsTr("From"),qsTr("To"),qsTr("History")][field]
+                    text: [qsTr("Shortcuts"),qsTr("Convert"),qsTr("From"),qsTr("To"),qsTr("History"),""][field]
                 }
                 Key {
                     visible: field===4 && backend.history.length>0
@@ -383,6 +578,7 @@ ApplicationWindow {
             Text {
                 visible: field===4 && !backend.history.length
                 color: muted
+                Layout.leftMargin: 10
                 text: qsTr("No calculations yet")
             }
             ListView {
@@ -390,22 +586,44 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
+                keyNavigationWraps: true
+                Keys.onReturnPressed: choose(currentIndex)
+                Keys.onEnterPressed: choose(currentIndex)
                 ScrollBar.vertical: ScrollBar {}
-                model: field===0 ? [qsTr("Modes  ·  Ctrl + 1 / 2 / 3"),qsTr("History  ·  Ctrl + H"),qsTr("Units  ·  Ctrl + U"),
+                model: field===0 ? [qsTr("Modes  ·  Ctrl + 1 / 2 / 3"),qsTr("Swap units  ·  Ctrl + R"),qsTr("Edit other value  ·  Ctrl + I"),qsTr("History  ·  Ctrl + H"),qsTr("Units  ·  Ctrl + U"),
                     qsTr("Copy / Paste  ·  Ctrl + C / V"),qsTr("Clear  ·  Esc"),qsTr("Change sign  ·  F9"),
                     qsTr("Equals  ·  Enter"),qsTr("Shortcuts  ·  F1"),qsTr("Quit  ·  Ctrl + Q")] :
-                    field===1 ? categories : field===4 ? backend.history : backend.units
+                    field===1 ? categories : field===4 ? backend.history : field===5 ? modes : backend.names
                 delegate: Key {
+                    id: option
                     required property string modelData
                     required property int index
+                    readonly property bool selected: index===help.selection
                     width: list.width
-                    height: 44
+                    height: help.rowHeight
                     text: modelData
-                    fill: field>0 && field<4 && index===[-1,backend.category,backend.from,backend.to][field] ? mix(accent,0.16) : "transparent"
-                    onClicked: {
-                        if (field===4) backend.recall(index)
-                        else if (field) backend.select(field,index)
-                        help.close()
+                    fill: ListView.isCurrentItem ? mix(accent,0.16) : "transparent"
+                    onClicked: choose(index)
+                    contentItem: RowLayout {
+                        Item { implicitWidth: 5 }
+                        Glyph { visible: field===5; path: glyphs[option.index] || "" }
+                        Text {
+                            text: option.modelData
+                            color: option.selected ? ink : fg
+                            font.pixelSize: base
+                            fontSizeMode: Text.HorizontalFit
+                            minimumPixelSize: 10
+                            elide: Text.ElideLeft
+                            Layout.fillWidth: true
+                        }
+                        Text {
+                            color: muted
+                            font.pixelSize: base-1
+                            text: field===5 ? "Ctrl+"+(option.index+1) :
+                                  field===2 || field===3 ? backend.units[option.index] || "" : ""
+                        }
+                        Glyph { visible: option.selected; path: checkIcon; Layout.preferredWidth: base+2 }
+                        Item { implicitWidth: 5 }
                     }
                 }
             }

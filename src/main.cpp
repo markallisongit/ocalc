@@ -35,7 +35,9 @@ int main(int argc, char *argv[]) {
 
     Theme theme;
     Backend backend;
+    QObject::connect(&translator, &Translator::changed, &backend, &Backend::changed);
 
+    QObject::connect(&translator, &Translator::changed, &backend, &Backend::unitsChanged);
     QQmlApplicationEngine engine;
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
     engine.rootContext()->setContextProperty("translator", &translator);

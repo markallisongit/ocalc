@@ -122,7 +122,7 @@ QMap<QString, bool> translatables(const QString &folder, QStringList *problems) 
                     ++i;
                 const QString word = code.mid(start, i - start);
                 skipSpace();
-                if ((word != "qsTr" && word != "tr") || i >= code.size() || code[i] != '(')
+                if ((word != "qsTr" && word != "tr" && word != "QT_TR_NOOP") || i >= code.size() || code[i] != '(')
                     continue;
                 ++i;
                 skipSpace();
@@ -221,6 +221,29 @@ private slots:
                 b.output().toDouble(&ok);
                 QVERIFY(ok);
             }
+        }
+    }
+
+    void bidirectionalConversion() {
+        Backend b;
+        b.select(0, 2);
+        b.select(1, 2);
+        b.press("1");
+        b.press("00");
+        QCOMPARE(b.output(), "212");
+        b.editSide(true);
+        QCOMPARE(b.display(), "212");
+        b.press("3");
+        b.press("2");
+        QCOMPARE(b.output(), "0");
+        b.editSide(false);
+        QCOMPARE(b.display(), "0");
+        b.select(2, 1);
+        QCOMPARE(b.to, 0);
+        QCOMPARE(b.from, 1);
+        for (int i=0; i<12; i++) {
+            b.select(1, i);
+            QCOMPARE(b.names().size(), b.units().size());
         }
     }
 
@@ -464,6 +487,27 @@ private slots:
         // A Material popup animates out: `opened` drops at once, `visible` after.
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!help->property("visible").toBool());
+
+        window->resize(1450, 800);
+        auto *pad = item(window->contentItem(), "pad");
+        QVERIFY(pad);
+        QTRY_VERIFY(pad->x() > 500 && pad->height() > 700);
+        QTest::keyClick(window, Qt::Key_M, Qt::ControlModifier);
+        QTRY_VERIFY(help->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_Down);
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_COMPARE(backend.mode, 2);
+        QTRY_VERIFY(!help->property("visible").toBool());
+        auto *bottom = item(window->contentItem(), "value1");
+        QVERIFY(bottom);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          bottom->mapToScene(bottom->boundingRect().center()).toPoint());
+        QCOMPARE(backend.reverse, true);
+        QTest::keyClick(window, Qt::Key_R, Qt::ControlModifier);
+        QCOMPARE(backend.from, 1);
+        window->resize(350, 480);
+        QTRY_VERIFY(pad->x() == 0 && pad->width() > 300);
+        QCOMPARE(backend.reverse, true);
 
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);
