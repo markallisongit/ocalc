@@ -2,6 +2,7 @@
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QLocale>
+#include <QSettings>
 #include <cmath>
 
 namespace {
@@ -113,6 +114,16 @@ double apply(double a, QString op, double b) {
   return std::pow(a, b);
 }
 } // namespace
+Backend::Backend(const QString &settingsPath, QObject *parent)
+    : QObject(parent), m_settingsPath(settingsPath) {
+  if (!m_settingsPath.isEmpty()) {
+    QSettings settings(m_settingsPath, QSettings::IniFormat);
+    bool ok = false;
+    const int saved = settings.value("mode", 0).toInt(&ok);
+    if (ok && saved >= 0 && saved < 3)
+      mode = saved;
+  }
+}
 QStringList Backend::units() const {
   QStringList list;
   for (auto u : groups[category])
@@ -165,8 +176,13 @@ QString Backend::expression() const {
   return text + s.caption;
 }
 void Backend::select(int field, int index) {
-  if (field == 0 && index >= 0 && index < 3)
+  if (field == 0 && index >= 0 && index < 3) {
     mode = index;
+    if (!m_settingsPath.isEmpty()) {
+      QSettings settings(m_settingsPath, QSettings::IniFormat);
+      settings.setValue("mode", mode);
+    }
+  }
   if (field == 1 && index != category && index >= 0 && index < groups.size()) {
     category = index;
     reverse = false;

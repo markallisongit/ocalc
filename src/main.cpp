@@ -8,6 +8,7 @@
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
 
@@ -34,7 +35,7 @@ int main(int argc, char *argv[]) {
     app.installTranslator(&translator);
 
     Theme theme;
-    Backend backend;
+    Backend backend(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) + "/ocalc.conf");
     QObject::connect(&translator, &Translator::changed, &backend, &Backend::changed);
 
     QObject::connect(&translator, &Translator::changed, &backend, &Backend::unitsChanged);

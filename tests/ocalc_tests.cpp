@@ -247,6 +247,40 @@ private slots:
         }
     }
 
+    void remembersLastMode() {
+        QTemporaryDir dir;
+        const QString settingsPath = dir.filePath("ocalc.conf");
+
+        // Defaults to Standard (0) when no saved state exists.
+        {
+            Backend b(settingsPath);
+            QCOMPARE(b.mode, 0);
+            b.select(0, 1);
+            QCOMPARE(b.mode, 1);
+        }
+        // Restores Scientific (1), then persists Convert (2).
+        {
+            Backend b(settingsPath);
+            QCOMPARE(b.mode, 1);
+            b.select(0, 2);
+        }
+        {
+            Backend b(settingsPath);
+            QCOMPARE(b.mode, 2);
+        }
+        // Out-of-range or invalid saved mode falls back to Standard (0).
+        QVERIFY(write(settingsPath, "[General]\nmode=99\n"));
+        {
+            Backend b(settingsPath);
+            QCOMPARE(b.mode, 0);
+        }
+        QVERIFY(write(settingsPath, "[General]\nmode=invalid\n"));
+        {
+            Backend b(settingsPath);
+            QCOMPARE(b.mode, 0);
+        }
+    }
+
     void themeFallsBack() {
         QTemporaryDir dir;
         Theme theme(dir.path());

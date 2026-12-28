@@ -19,6 +19,7 @@ class Backend : public QObject {
   Q_PROPERTY(QStringList names READ names NOTIFY unitsChanged)
   Q_PROPERTY(QString output READ output NOTIFY changed)
 public:
+  explicit Backend(const QString &settingsPath = {}, QObject *parent = nullptr);
   int mode = 0, category = 0, from = 0, to = 1;
   bool degrees = true, stored = false;
   QStringList history;
@@ -52,6 +53,7 @@ private:
   State states[3];
   double memory = 0;
   QStringList results;
+  QString m_settingsPath;
   double converted() const;
   void process(QString key);
   void enter(double value);
