@@ -55,6 +55,7 @@ private:
   QStringList results;
   QString m_settingsPath;
   double converted() const;
+  void saveState() const;
   void process(QString key);
   void enter(double value);
 };

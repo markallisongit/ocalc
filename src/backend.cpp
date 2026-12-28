@@ -119,10 +119,33 @@ Backend::Backend(const QString &settingsPath, QObject *parent)
   if (!m_settingsPath.isEmpty()) {
     QSettings settings(m_settingsPath, QSettings::IniFormat);
     bool ok = false;
-    const int saved = settings.value("mode", 0).toInt(&ok);
-    if (ok && saved >= 0 && saved < 3)
-      mode = saved;
+    const int savedMode = settings.value("mode", 0).toInt(&ok);
+    if (ok && savedMode >= 0 && savedMode < 3)
+      mode = savedMode;
+    const int savedCategory = settings.value("category", 0).toInt(&ok);
+    if (ok && savedCategory >= 0 && savedCategory < groups.size())
+      category = savedCategory;
+    const int unitCount = groups[category].size();
+    const int savedFrom = settings.value("from", 0).toInt(&ok);
+    if (ok && savedFrom >= 0 && savedFrom < unitCount)
+      from = savedFrom;
+    const int savedTo = settings.value("to", 1).toInt(&ok);
+    if (ok && savedTo >= 0 && savedTo < unitCount)
+      to = savedTo;
+    if (from == to)
+      to = from == 0 ? 1 : 0;
+    reverse = settings.value("reverse", false).toBool();
   }
+}
+void Backend::saveState() const {
+  if (m_settingsPath.isEmpty())
+    return;
+  QSettings settings(m_settingsPath, QSettings::IniFormat);
+  settings.setValue("mode", mode);
+  settings.setValue("category", category);
+  settings.setValue("from", from);
+  settings.setValue("to", to);
+  settings.setValue("reverse", reverse);
 }
 QStringList Backend::units() const {
   QStringList list;
@@ -144,6 +167,7 @@ void Backend::editSide(bool bottom) {
     return;
   reverse = bottom;
   enter(value);
+  saveState();
   emit changed();
 }
 double Backend::converted() const {
@@ -176,28 +200,33 @@ QString Backend::expression() const {
   return text + s.caption;
 }
 void Backend::select(int field, int index) {
+  bool stateChanged = false;
   if (field == 0 && index >= 0 && index < 3) {
     mode = index;
-    if (!m_settingsPath.isEmpty()) {
-      QSettings settings(m_settingsPath, QSettings::IniFormat);
-      settings.setValue("mode", mode);
-    }
+    stateChanged = true;
   }
   if (field == 1 && index != category && index >= 0 && index < groups.size()) {
     category = index;
     reverse = false;
     from = 0;
     to = 1;
+    stateChanged = true;
     emit unitsChanged();
   }
   if (index >= 0 && index < groups[category].size()) {
-    if ((field == 2 && index == to) || (field == 3 && index == from))
+    if ((field == 2 && index == to) || (field == 3 && index == from)) {
       std::swap(from, to);
-    else if (field == 2)
+      stateChanged = true;
+    } else if (field == 2) {
       from = index;
-    else if (field == 3)
+      stateChanged = true;
+    } else if (field == 3) {
       to = index;
+      stateChanged = true;
+    }
   }
+  if (stateChanged)
+    saveState();
   emit changed();
 }
 void Backend::enter(double x) {
@@ -257,6 +286,7 @@ void Backend::process(QString k) {
   }
   if (k == "swap") {
     std::swap(from, to);
+    saveState();
     return;
   }
   if (k == "DEG" || k == "RAD") {

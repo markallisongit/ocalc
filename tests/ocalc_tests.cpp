@@ -258,26 +258,52 @@ private slots:
             b.select(0, 1);
             QCOMPARE(b.mode, 1);
         }
-        // Restores Scientific (1), then persists Convert (2).
+        // Restores Scientific (1), then persists Convert (2) with Temperature
+        // category (2), units, swap, and active side.
         {
             Backend b(settingsPath);
             QCOMPARE(b.mode, 1);
             b.select(0, 2);
+            b.select(1, 2);
+            b.select(3, 2);
+            b.press("swap");
+            b.editSide(true);
+            QCOMPARE(b.category, 2);
+            QCOMPARE(b.from, 2);
+            QCOMPARE(b.to, 0);
+            QCOMPARE(b.reverse, true);
         }
         {
             Backend b(settingsPath);
             QCOMPARE(b.mode, 2);
+            QCOMPARE(b.category, 2);
+            QCOMPARE(b.from, 2);
+            QCOMPARE(b.to, 0);
+            QCOMPARE(b.reverse, true);
         }
-        // Out-of-range or invalid saved mode falls back to Standard (0).
-        QVERIFY(write(settingsPath, "[General]\nmode=99\n"));
+        // Out-of-range or invalid saved values fall back to defaults.
+        QVERIFY(write(settingsPath, "[General]\nmode=99\ncategory=99\nfrom=99\nto=99\n"));
         {
             Backend b(settingsPath);
             QCOMPARE(b.mode, 0);
+            QCOMPARE(b.category, 0);
+            QCOMPARE(b.from, 0);
+            QCOMPARE(b.to, 1);
         }
-        QVERIFY(write(settingsPath, "[General]\nmode=invalid\n"));
+        QVERIFY(write(settingsPath, "[General]\nmode=invalid\ncategory=bad\nfrom=bad\nto=bad\n"));
         {
             Backend b(settingsPath);
             QCOMPARE(b.mode, 0);
+            QCOMPARE(b.category, 0);
+            QCOMPARE(b.from, 0);
+            QCOMPARE(b.to, 1);
+        }
+        // Identical saved units are normalized so from != to.
+        QVERIFY(write(settingsPath, "[General]\nmode=2\ncategory=2\nfrom=0\nto=0\n"));
+        {
+            Backend b(settingsPath);
+            QCOMPARE(b.from, 0);
+            QCOMPARE(b.to, 1);
         }
     }
 
