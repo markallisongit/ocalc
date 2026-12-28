@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Ocalc
+GenericName=Calculator
+Comment=Calculate and convert units
+Comment[da]=Beregn og omregn enheder
+Comment[ar]=احسب وحوّل الوحدات
+Keywords=Scientific;Converter;Math;
+Exec=ocalc
+Icon=ocalc
+Terminal=false
+Categories=Utility;Calculator;
+StartupWMClass=ocalc
