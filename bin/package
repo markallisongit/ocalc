@@ -9,7 +9,7 @@ cp -r CMakeLists.txt LICENSE src share tests "$work/ocalc/"
 cd "$work"
 cat >PKGBUILD <<'PKG'
 pkgname=ocalc
-pkgver=1.0.0
+pkgver=1.0.1
 pkgrel=1
 pkgdesc='Calculator and unit converter for Omarchy'
 arch=(x86_64)

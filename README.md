@@ -6,17 +6,15 @@ A lightweight C++ and Qt Quick calculator and unit converter for Omarchy. It fol
 
 ## Install or update on Omarchy
 
-Download the latest Arch package from [GitHub Releases](https://github.com/markallisongit/ocalc/releases/latest) and install it with `pacman` (x86_64):
+Paste this single command in a terminal on any up-to-date x86_64 Omarchy machine (installs or updates cleanly from [GitHub Releases](https://github.com/markallisongit/ocalc/releases/latest)):
 
 ```sh
-curl -fLO https://github.com/markallisongit/ocalc/releases/latest/download/ocalc-x86_64.pkg.tar.zst
-sudo pacman -U ./ocalc-x86_64.pkg.tar.zst
-rm ./ocalc-x86_64.pkg.tar.zst
+curl -fLo /tmp/ocalc.pkg.tar.zst https://github.com/markallisongit/ocalc/releases/latest/download/ocalc-x86_64.pkg.tar.zst && sudo pacman -U /tmp/ocalc.pkg.tar.zst && rm /tmp/ocalc.pkg.tar.zst
 ```
 
 Open **Ocalc** from the app launcher with **Super + Space**.
 
-- **Update:** re-run the same commands above after a new release is published.
+- **Update:** re-run the same command above whenever a new release is published.
 - **Uninstall:** `sudo pacman -R ocalc`
 
 ## Use
