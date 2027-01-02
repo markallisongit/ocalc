@@ -534,7 +534,7 @@ ApplicationWindow {
         modal: true
         focus: true
         padding: 8
-        dim: !menu
+        dim: false
         enter: Transition {
             NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 115 }
             NumberAnimation { property: "scale"; from: 0.98; to: 1; easing.type: Easing.OutCubic; duration: 140 }
