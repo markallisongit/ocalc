@@ -2,16 +2,16 @@
 
 #include <QString>
 
+#include "unit_converter.h"
+
 struct AppPreferences {
     int mode = 0;
-    int category = 0;
-    int from = 0;
-    int to = 1;
-    bool reverse = false;
+    UnitConverter::State converter;
 
     bool operator==(const AppPreferences &other) const {
-        return mode == other.mode && category == other.category && from == other.from && to == other.to
-               && reverse == other.reverse;
+        return mode == other.mode && converter.category == other.converter.category
+               && converter.from == other.converter.from && converter.to == other.converter.to
+               && converter.reverse == other.converter.reverse;
     }
     bool operator!=(const AppPreferences &other) const { return !(*this == other); }
 };

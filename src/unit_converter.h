@@ -35,13 +35,14 @@ public:
     bool setCategory(int index);
     bool setFrom(int index);
     bool setTo(int index);
-    bool swap();
+    void swap();
     bool editSide(bool bottom);
 
     void press(const QString &key);
     void setValue(double value);
 
 private:
+    bool setUnit(int &target, int &other, int index);
     double converted() const;
     void enter(double value);
 

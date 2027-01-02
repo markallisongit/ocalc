@@ -94,10 +94,6 @@ void CalculatorEngine::press(Mode mode, const QString &k) {
         return;
 
     auto &s = m_states[mode];
-    if (k == QLatin1String("DEG") || k == QLatin1String("RAD")) {
-        toggleAngleUnit();
-        return;
-    }
     if (k == QLatin1String("C")) {
         s = {};
         return;

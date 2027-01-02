@@ -21,10 +21,10 @@ AppPreferences PreferencesStore::load() const {
         return prefs;
     QSettings settings(m_path, QSettings::IniFormat);
     prefs.mode = readInt(settings, QStringLiteral("mode"), 0);
-    prefs.category = readInt(settings, QStringLiteral("category"), 0);
-    prefs.from = readInt(settings, QStringLiteral("from"), 0);
-    prefs.to = readInt(settings, QStringLiteral("to"), 1);
-    prefs.reverse = settings.value(QStringLiteral("reverse"), false).toBool();
+    prefs.converter.category = readInt(settings, QStringLiteral("category"), 0);
+    prefs.converter.from = readInt(settings, QStringLiteral("from"), 0);
+    prefs.converter.to = readInt(settings, QStringLiteral("to"), 1);
+    prefs.converter.reverse = settings.value(QStringLiteral("reverse"), false).toBool();
     return prefs;
 }
 
@@ -33,8 +33,8 @@ void PreferencesStore::save(const AppPreferences &prefs) const {
         return;
     QSettings settings(m_path, QSettings::IniFormat);
     settings.setValue(QStringLiteral("mode"), prefs.mode);
-    settings.setValue(QStringLiteral("category"), prefs.category);
-    settings.setValue(QStringLiteral("from"), prefs.from);
-    settings.setValue(QStringLiteral("to"), prefs.to);
-    settings.setValue(QStringLiteral("reverse"), prefs.reverse);
+    settings.setValue(QStringLiteral("category"), prefs.converter.category);
+    settings.setValue(QStringLiteral("from"), prefs.converter.from);
+    settings.setValue(QStringLiteral("to"), prefs.converter.to);
+    settings.setValue(QStringLiteral("reverse"), prefs.converter.reverse);
 }

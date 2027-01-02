@@ -12,7 +12,6 @@ class AppSession {
 public:
     struct Options {
         QString languageFile;
-        QString catalogDirectory;
         QString themeDirectory;
         QString configDirectory;
         QString settingsPath;
@@ -23,7 +22,6 @@ public:
 
     bool load();
 
-    Translator &translator() { return m_translator; }
     Theme &theme() { return m_theme; }
     Backend &backend() { return m_backend; }
     QQmlApplicationEngine &engine() { return m_engine; }

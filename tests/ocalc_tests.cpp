@@ -342,7 +342,7 @@ private slots:
     void preferencesStoreRoundTrips() {
         QTemporaryDir dir;
         PreferencesStore store(dir.filePath("prefs.conf"));
-        const AppPreferences expected{2, 4, 3, 1, true};
+        const AppPreferences expected{2, {4, 3, 1, true}};
         store.save(expected);
         QCOMPARE(store.load(), expected);
     }
@@ -361,16 +361,15 @@ private slots:
     }
 
     void themeReadsShellTextSizeFromInjectedConfig() {
-        QTemporaryDir dir;
+        QTemporaryDir dir, configDir;
         QVERIFY(QDir(dir.path()).mkpath("theme"));
-        QVERIFY(QDir(dir.path()).mkpath("config"));
         QVERIFY(write(dir.path() + "/theme/shell.toml", "[font]\nbase-size=15\n"));
 
-        Theme theme(dir.path());
+        Theme theme(dir.path(), nullptr, {}, {}, configDir.path());
         QCOMPARE(theme.textSize(), 15);
 
         // User config overrides theme default and clamps to [9, 24].
-        QVERIFY(write(dir.path() + "/config/shell.toml", "[font]\nbase-size=30\n"));
+        QVERIFY(write(configDir.filePath("shell.toml"), "[font]\nbase-size=30\n"));
         QTRY_COMPARE(theme.textSize(), 24);
     }
 
@@ -624,10 +623,15 @@ private slots:
         QTRY_VERIFY(pad->x() == 0 && pad->width() > 300);
         QCOMPARE(session.backend().reverse(), true);
 
-        // Live language switching retranslates Backend categories via AppSession wiring.
-        QCOMPARE(session.backend().categories().first(), QString("Length"));
+        // Live language switching retranslates both QML qsTr() bindings and Backend unit names via AppSession wiring.
+        auto *modePicker = item(window->contentItem(), "modePicker");
+        auto *unit1 = item(window->contentItem(), "unit1");
+        QVERIFY(modePicker && unit1);
+        QCOMPARE(modePicker->property("text").toString(), QString("Convert"));
+        QCOMPARE(unit1->property("text").toString(), QString("Kilometres"));
         QVERIFY(write(dir.path() + "/language", "da\n"));
-        QTRY_VERIFY(session.backend().categories().first() != QString("Length"));
+        QTRY_COMPARE(modePicker->property("text").toString(), QString("Omregn"));
+        QTRY_COMPARE(unit1->property("text").toString(), QString("Kilometer"));
 
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }

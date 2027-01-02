@@ -71,7 +71,7 @@ private:
     AppPreferences currentPreferences() const;
     void persistIfChanged();
 
-    int m_mode = Standard;
+    Mode m_mode = Standard;
     CalculatorEngine m_calculator;
     UnitConverter m_converter;
     PreferencesStore m_preferences;

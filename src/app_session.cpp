@@ -5,8 +5,7 @@
 #include <QUrl>
 
 AppSession::AppSession(const Options &options)
-    : m_translator(options.languageFile,
-                   options.catalogDirectory.isEmpty() ? QStringLiteral(":/i18n") : options.catalogDirectory),
+    : m_translator(options.languageFile),
       m_theme(options.themeDirectory, nullptr, {}, {}, options.configDirectory),
       m_backend(options.settingsPath) {
     QCoreApplication::installTranslator(&m_translator);

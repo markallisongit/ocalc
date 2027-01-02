@@ -178,33 +178,27 @@ bool UnitConverter::setCategory(int index) {
     return true;
 }
 
-bool UnitConverter::setFrom(int index) {
+bool UnitConverter::setUnit(int &target, int &other, int index) {
     const int unitCount = static_cast<int>(catalog()[m_category].units.size());
-    if (index < 0 || index >= unitCount || index == m_from)
+    if (index < 0 || index >= unitCount || index == target)
         return false;
-    if (index == m_to) {
-        std::swap(m_from, m_to);
-        return true;
-    }
-    m_from = index;
+    if (index == other)
+        std::swap(target, other);
+    else
+        target = index;
     return true;
+}
+
+bool UnitConverter::setFrom(int index) {
+    return setUnit(m_from, m_to, index);
 }
 
 bool UnitConverter::setTo(int index) {
-    const int unitCount = static_cast<int>(catalog()[m_category].units.size());
-    if (index < 0 || index >= unitCount || index == m_to)
-        return false;
-    if (index == m_from) {
-        std::swap(m_from, m_to);
-        return true;
-    }
-    m_to = index;
-    return true;
+    return setUnit(m_to, m_from, index);
 }
 
-bool UnitConverter::swap() {
+void UnitConverter::swap() {
     std::swap(m_from, m_to);
-    return true;
 }
 
 bool UnitConverter::editSide(bool bottom) {

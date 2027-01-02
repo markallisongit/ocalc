@@ -9,9 +9,10 @@ Backend::Backend(const QString &settingsPath, QObject *parent)
     : QObject(parent), m_preferences(settingsPath) {
     const AppPreferences loaded = m_preferences.load();
     if (loaded.mode >= Standard && loaded.mode <= Convert)
-        m_mode = loaded.mode;
-    m_converter.applyState({loaded.category, loaded.from, loaded.to, loaded.reverse});
+        m_mode = static_cast<Mode>(loaded.mode);
+    m_converter.applyState(loaded.converter);
     m_lastSaved = currentPreferences();
+    connect(this, &Backend::changed, this, &Backend::persistIfChanged);
 }
 
 CalculatorEngine::Mode Backend::calcMode() const {
@@ -19,8 +20,7 @@ CalculatorEngine::Mode Backend::calcMode() const {
 }
 
 AppPreferences Backend::currentPreferences() const {
-    const auto conv = m_converter.state();
-    return {m_mode, conv.category, conv.from, conv.to, conv.reverse};
+    return {m_mode, m_converter.state()};
 }
 
 void Backend::persistIfChanged() {
@@ -56,15 +56,13 @@ QVariantList Backend::history() const {
 void Backend::setMode(int mode) {
     if (mode < Standard || mode > Convert || mode == m_mode)
         return;
-    m_mode = mode;
-    persistIfChanged();
+    m_mode = static_cast<Mode>(mode);
     emit changed();
 }
 
 void Backend::setCategory(int index) {
     if (!m_converter.setCategory(index))
         return;
-    persistIfChanged();
     emit unitsChanged();
     emit changed();
 }
@@ -72,27 +70,23 @@ void Backend::setCategory(int index) {
 void Backend::setFromUnit(int index) {
     if (!m_converter.setFrom(index))
         return;
-    persistIfChanged();
     emit changed();
 }
 
 void Backend::setToUnit(int index) {
     if (!m_converter.setTo(index))
         return;
-    persistIfChanged();
     emit changed();
 }
 
 void Backend::swapUnits() {
     m_converter.swap();
-    persistIfChanged();
     emit changed();
 }
 
 void Backend::editSide(bool bottom) {
     if (m_mode != Convert || !m_converter.editSide(bottom))
         return;
-    persistIfChanged();
     emit changed();
 }
 
