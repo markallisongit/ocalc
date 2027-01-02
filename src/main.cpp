@@ -1,20 +1,14 @@
-// ocalc — one line on what it does.
+// ocalc — calculator and unit converter for Omarchy.
 
 #include <QGuiApplication>
 #include <QIcon>
-#include <QKeySequence>
 #include <QKeyEvent>
-#include <QQmlApplicationEngine>
-#include <QQmlContext>
+#include <QKeySequence>
 #include <QQuickStyle>
-#include <QQuickWindow>
 #include <QStandardPaths>
 #include <QTimer>
-#include <QUrl>
 
-#include "backend.h"
-#include "theme.h"
-#include "translator.h"
+#include "app_session.h"
 
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
@@ -29,23 +23,10 @@ int main(int argc, char *argv[]) {
 
     QQuickStyle::setStyle("Material");
 
-    // Installed before anything is translated, and every qsTr() binding is
-    // re-evaluated when the Omarchy language changes.
-    Translator translator;
-    app.installTranslator(&translator);
-
-    Theme theme;
-    Backend backend(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) + "/ocalc.conf");
-    QObject::connect(&translator, &Translator::changed, &backend, &Backend::changed);
-
-    QObject::connect(&translator, &Translator::changed, &backend, &Backend::unitsChanged);
-    QQmlApplicationEngine engine;
-    QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
-    engine.rootContext()->setContextProperty("translator", &translator);
-    engine.rootContext()->setContextProperty("theme", &theme);
-    engine.rootContext()->setContextProperty("backend", &backend);
-    engine.load(QUrl("qrc:/Main.qml"));
-    if (engine.rootObjects().isEmpty())
+    AppSession::Options options;
+    options.settingsPath = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) + "/ocalc.conf";
+    AppSession session(options);
+    if (!session.load())
         return 1;
 
     // `omarchy agent look app` runs the app offscreen with these set, to see
@@ -54,22 +35,27 @@ int main(int argc, char *argv[]) {
     // save it once it has settled, and quit.
     if (const QString shot = qEnvironmentVariable("OMARCHY_LOOK_SCREENSHOT"); !shot.isEmpty()) {
         const QStringList size = qEnvironmentVariable("OMARCHY_LOOK_SIZE").split('x');
-        if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst()); window && size.size() == 2)
+        if (auto *window = session.window(); window && size.size() == 2)
             window->resize(size[0].toInt(), size[1].toInt());
         const QStringList keys = qEnvironmentVariable("OMARCHY_LOOK_KEYS").split(' ', Qt::SkipEmptyParts);
         for (int i = 0; i < keys.size(); ++i) {
-            QTimer::singleShot(800 + i * 300, &app, [&engine, key = QKeySequence(keys[i])] {
-                if (key.isEmpty()) return;
-                auto *window = engine.rootObjects().constFirst();
+            QTimer::singleShot(800 + i * 300, &app, [&session, key = QKeySequence(keys[i])] {
+                if (key.isEmpty())
+                    return;
+                auto *window = session.window();
+                if (!window)
+                    return;
                 for (auto type : {QEvent::KeyPress, QEvent::KeyRelease}) {
                     QKeyEvent event(type, key[0].key(), key[0].keyboardModifiers());
                     QCoreApplication::sendEvent(window, &event);
                 }
             });
         }
-        const int delay = qEnvironmentVariableIsSet("OMARCHY_LOOK_DELAY_MS") ? qEnvironmentVariableIntValue("OMARCHY_LOOK_DELAY_MS") : 1500;
-        QTimer::singleShot(800 + keys.size() * 300 + delay, &app, [&engine, shot] {
-            if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst()))
+        const int delay = qEnvironmentVariableIsSet("OMARCHY_LOOK_DELAY_MS")
+                              ? qEnvironmentVariableIntValue("OMARCHY_LOOK_DELAY_MS")
+                              : 1500;
+        QTimer::singleShot(800 + keys.size() * 300 + delay, &app, [&session, shot] {
+            if (auto *window = session.window())
                 window->grabWindow().save(shot);
             QCoreApplication::quit();
         });

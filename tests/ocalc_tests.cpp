@@ -13,9 +13,12 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
+#include "app_session.h"
 #include "backend.h"
+#include "preferences_store.h"
 #include "theme.h"
 #include "translator.h"
+#include "unit_converter.h"
 
 namespace {
 
@@ -181,7 +184,7 @@ private slots:
         QCOMPARE(run("MS C 4 + MR ="), "224");
         QCOMPARE(run("1 ÷ 0 ="), "Math error");
         QCOMPARE(run("7 +"), "7");
-        b.select(0,1);
+        b.setMode(Backend::Scientific);
         QCOMPARE(run("2 + 3 × 4 ="), "14");
         QCOMPARE(run("( 2 + 3 ) ^ 2 ="), "25");
         QCOMPARE(run("3 0 sin"), "0.5");
@@ -190,7 +193,7 @@ private slots:
         QCOMPARE(run("9 0 tan"), "Math error");
         QCOMPARE(run("1 + 2 × 3 ^ 2 ="), "19");
         QCOMPARE(run("9 ± √"), "Math error");
-        b.select(0,0);
+        b.setMode(Backend::Standard);
         QCOMPARE(run("3 ="), "10");
         b.recall(2);
         QCOMPARE(b.display(), "25");
@@ -198,25 +201,53 @@ private slots:
         QCOMPARE(run("C − 4 × 3 ="), "-12");
     }
 
+    void calculatorStructuredHistoryAndModeRules() {
+        Backend b;
+        // Standard mode ignores scientific-only keys: '(', ')', '^'.
+        for (const auto &k : QStringList{"(", "2", "+", "3", ")", "="})
+            b.press(k);
+        QCOMPARE(b.display(), "5");
+        QCOMPARE(b.history().size(), 1);
+        const QVariantMap entry = b.history().first().toMap();
+        QCOMPARE(entry.value("expression").toString(), "2 + 3");
+        QCOMPARE(entry.value("result").toString(), "5");
+        QCOMPARE(entry.value("text").toString(), "2 + 3 = 5");
+
+        b.press("C");
+        for (const auto &k : QStringList{"2", "^", "3", "="})
+            b.press(k);
+        QCOMPARE(b.display(), "23");
+
+        b.clearHistory();
+        QVERIFY(b.history().isEmpty());
+
+        QVERIFY(b.degrees());
+        b.toggleAngleUnit();
+        QVERIFY(!b.degrees());
+    }
+
     void conversions() {
         Backend b;
-        b.select(0,2);
+        b.setMode(Backend::Convert);
         b.press("1");
-        b.press("swap");
+        b.swapUnits();
         QCOMPARE(b.output(),"1.609344");
-        b.select(1,1);
+        b.setCategory(1);
         b.press("0");
         b.press("0");
         QVERIFY(qAbs(b.output().toDouble()-62.13711922)<1e-7);
-        b.select(1,2);
+        b.setCategory(2);
         QCOMPARE(b.output(),"212");
         b.press("C");
         b.press("4"); b.press("0"); b.press("±");
         QCOMPARE(b.output(),"-40");
-        for(int group=0;group<12;group++) {
-            b.select(1,group);
-            for(int i=1;i<b.units().size();i++){
-                b.select(3,i);
+        // Minus flips sign in Convert mode.
+        b.press("−");
+        QCOMPARE(b.display(), "40");
+        for (int group = 0; group < b.categories().size(); group++) {
+            b.setCategory(group);
+            for (int i = 1; i < b.units().size(); i++) {
+                b.setToUnit(i);
                 bool ok;
                 b.output().toDouble(&ok);
                 QVERIFY(ok);
@@ -226,8 +257,8 @@ private slots:
 
     void bidirectionalConversion() {
         Backend b;
-        b.select(0, 2);
-        b.select(1, 2);
+        b.setMode(Backend::Convert);
+        b.setCategory(2);
         b.press("1");
         b.press("00");
         QCOMPARE(b.output(), "212");
@@ -238,11 +269,12 @@ private slots:
         QCOMPARE(b.output(), "0");
         b.editSide(false);
         QCOMPARE(b.display(), "0");
-        b.select(2, 1);
-        QCOMPARE(b.to, 0);
-        QCOMPARE(b.from, 1);
-        for (int i=0; i<12; i++) {
-            b.select(1, i);
+        b.setFromUnit(1);
+        QCOMPARE(b.to(), 0);
+        QCOMPARE(b.from(), 1);
+        QCOMPARE(b.categories().size(), UnitConverter::categoryCount());
+        for (int i = 0; i < b.categories().size(); i++) {
+            b.setCategory(i);
             QCOMPARE(b.names().size(), b.units().size());
         }
     }
@@ -254,57 +286,65 @@ private slots:
         // Defaults to Standard (0) when no saved state exists.
         {
             Backend b(settingsPath);
-            QCOMPARE(b.mode, 0);
-            b.select(0, 1);
-            QCOMPARE(b.mode, 1);
+            QCOMPARE(b.mode(), 0);
+            b.setMode(Backend::Scientific);
+            QCOMPARE(b.mode(), 1);
         }
         // Restores Scientific (1), then persists Convert (2) with Temperature
         // category (2), units, swap, and active side.
         {
             Backend b(settingsPath);
-            QCOMPARE(b.mode, 1);
-            b.select(0, 2);
-            b.select(1, 2);
-            b.select(3, 2);
-            b.press("swap");
+            QCOMPARE(b.mode(), 1);
+            b.setMode(Backend::Convert);
+            b.setCategory(2);
+            b.setToUnit(2);
+            b.swapUnits();
             b.editSide(true);
-            QCOMPARE(b.category, 2);
-            QCOMPARE(b.from, 2);
-            QCOMPARE(b.to, 0);
-            QCOMPARE(b.reverse, true);
+            QCOMPARE(b.category(), 2);
+            QCOMPARE(b.from(), 2);
+            QCOMPARE(b.to(), 0);
+            QCOMPARE(b.reverse(), true);
         }
         {
             Backend b(settingsPath);
-            QCOMPARE(b.mode, 2);
-            QCOMPARE(b.category, 2);
-            QCOMPARE(b.from, 2);
-            QCOMPARE(b.to, 0);
-            QCOMPARE(b.reverse, true);
+            QCOMPARE(b.mode(), 2);
+            QCOMPARE(b.category(), 2);
+            QCOMPARE(b.from(), 2);
+            QCOMPARE(b.to(), 0);
+            QCOMPARE(b.reverse(), true);
         }
         // Out-of-range or invalid saved values fall back to defaults.
         QVERIFY(write(settingsPath, "[General]\nmode=99\ncategory=99\nfrom=99\nto=99\n"));
         {
             Backend b(settingsPath);
-            QCOMPARE(b.mode, 0);
-            QCOMPARE(b.category, 0);
-            QCOMPARE(b.from, 0);
-            QCOMPARE(b.to, 1);
+            QCOMPARE(b.mode(), 0);
+            QCOMPARE(b.category(), 0);
+            QCOMPARE(b.from(), 0);
+            QCOMPARE(b.to(), 1);
         }
         QVERIFY(write(settingsPath, "[General]\nmode=invalid\ncategory=bad\nfrom=bad\nto=bad\n"));
         {
             Backend b(settingsPath);
-            QCOMPARE(b.mode, 0);
-            QCOMPARE(b.category, 0);
-            QCOMPARE(b.from, 0);
-            QCOMPARE(b.to, 1);
+            QCOMPARE(b.mode(), 0);
+            QCOMPARE(b.category(), 0);
+            QCOMPARE(b.from(), 0);
+            QCOMPARE(b.to(), 1);
         }
         // Identical saved units are normalized so from != to.
         QVERIFY(write(settingsPath, "[General]\nmode=2\ncategory=2\nfrom=0\nto=0\n"));
         {
             Backend b(settingsPath);
-            QCOMPARE(b.from, 0);
-            QCOMPARE(b.to, 1);
+            QCOMPARE(b.from(), 0);
+            QCOMPARE(b.to(), 1);
         }
+    }
+
+    void preferencesStoreRoundTrips() {
+        QTemporaryDir dir;
+        PreferencesStore store(dir.filePath("prefs.conf"));
+        const AppPreferences expected{2, 4, 3, 1, true};
+        store.save(expected);
+        QCOMPARE(store.load(), expected);
     }
 
     void themeFallsBack() {
@@ -313,7 +353,25 @@ private slots:
         QCOMPARE(theme.accent(), QColor("#FFD60A"));
         QCOMPARE(theme.accentForeground(), QColor("black"));
         QVERIFY(!theme.light());
+        QCOMPARE(theme.textSize(), 12);
         QCOMPARE(theme.radius(), 0);
+        QVERIFY(theme.muted().isValid());
+        QVERIFY(theme.ink().isValid());
+        QVERIFY(theme.clearInk().isValid());
+    }
+
+    void themeReadsShellTextSizeFromInjectedConfig() {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("theme"));
+        QVERIFY(QDir(dir.path()).mkpath("config"));
+        QVERIFY(write(dir.path() + "/theme/shell.toml", "[font]\nbase-size=15\n"));
+
+        Theme theme(dir.path());
+        QCOMPARE(theme.textSize(), 15);
+
+        // User config overrides theme default and clamps to [9, 24].
+        QVERIFY(write(dir.path() + "/config/shell.toml", "[font]\nbase-size=30\n"));
+        QTRY_COMPARE(theme.textSize(), 24);
     }
 
     void themeReadsThePalette() {
@@ -495,25 +553,22 @@ private slots:
     }
 
     void windowLoadsAndAnswersTheKeyboard() {
-        // A temp language and theme, so the test never depends on the desktop's.
+        // Temp language, theme, config, and settings, wired through the real AppSession.
         QTemporaryDir dir;
-        Translator translator(dir.path() + "/language");
-        QCoreApplication::installTranslator(&translator);
-        Theme theme(dir.path());
-        Backend backend;
+        AppSession::Options options;
+        options.languageFile = dir.path() + "/language";
+        options.themeDirectory = dir.path();
+        options.configDirectory = dir.path() + "/config";
+        options.settingsPath = dir.path() + "/ocalc.conf";
 
-        QQmlApplicationEngine engine;
+        AppSession session(options);
         QStringList warnings;
-        connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
+        connect(&session.engine(), &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
             for (const auto &error : errors)
                 warnings << error.toString();
         });
-        engine.rootContext()->setContextProperty("translator", &translator);
-        engine.rootContext()->setContextProperty("theme", &theme);
-        engine.rootContext()->setContextProperty("backend", &backend);
-        engine.load(QUrl("qrc:/Main.qml"));
-        QVERIFY(!engine.rootObjects().isEmpty());
-        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(session.load());
+        auto *window = session.window();
         QVERIFY(window);
         QVERIFY(QTest::qWaitForWindowExposed(window));
         window->requestActivate();
@@ -523,24 +578,24 @@ private slots:
         QTest::keyClick(window, Qt::Key_7);
         QTest::keyClick(window, Qt::Key_Asterisk);
         QVERIFY(write(dir.path() + "/theme/colors.toml", "accent = #00abcd\n"));
-        QTRY_COMPARE(theme.accent(), QColor("#00abcd"));
-        QCOMPARE(window->property("accent").value<QColor>(), theme.accent());
+        QTRY_COMPARE(session.theme().accent(), QColor("#00abcd"));
+        QCOMPARE(window->property("accent").value<QColor>(), session.theme().accent());
         auto *key = item(window->contentItem(), "key6");
         QVERIFY(key);
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
                           key->mapToScene(key->boundingRect().center()).toPoint());
         QTest::keyClick(window, Qt::Key_Return);
-        QCOMPARE(backend.display(), "42");
+        QCOMPARE(session.backend().display(), "42");
         QTest::keyClick(window, Qt::Key_3, Qt::ControlModifier);
-        QCOMPARE(backend.mode,2);
+        QCOMPARE(session.backend().mode(), 2);
         QTest::keyClick(window, Qt::Key_8, Qt::KeypadModifier);
-        QCOMPARE(backend.display(), "8");
+        QCOMPARE(session.backend().display(), "8");
         QTest::keyClick(window, Qt::Key_C, Qt::ControlModifier);
         QTest::keyClick(window, Qt::Key_Escape);
         QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
-        QCOMPARE(backend.display(), "4.970969538");
+        QCOMPARE(session.backend().display(), "4.970969538");
         QTest::keyClick(window, Qt::Key_2, Qt::ControlModifier);
-        QCOMPARE(backend.mode,1);
+        QCOMPARE(session.backend().mode(), 1);
         auto *help = window->findChild<QObject *>("help");
         QTest::keyClick(window, '?');
         QTRY_VERIFY(help->property("opened").toBool());
@@ -556,21 +611,25 @@ private slots:
         QTRY_VERIFY(help->property("opened").toBool());
         QTest::keyClick(window, Qt::Key_Down);
         QTest::keyClick(window, Qt::Key_Return);
-        QTRY_COMPARE(backend.mode, 2);
+        QTRY_COMPARE(session.backend().mode(), 2);
         QTRY_VERIFY(!help->property("visible").toBool());
         auto *bottom = item(window->contentItem(), "value1");
         QVERIFY(bottom);
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
                           bottom->mapToScene(bottom->boundingRect().center()).toPoint());
-        QCOMPARE(backend.reverse, true);
+        QCOMPARE(session.backend().reverse(), true);
         QTest::keyClick(window, Qt::Key_R, Qt::ControlModifier);
-        QCOMPARE(backend.from, 1);
+        QCOMPARE(session.backend().from(), 1);
         window->resize(350, 480);
         QTRY_VERIFY(pad->x() == 0 && pad->width() > 300);
-        QCOMPARE(backend.reverse, true);
+        QCOMPARE(session.backend().reverse(), true);
+
+        // Live language switching retranslates Backend categories via AppSession wiring.
+        QCOMPARE(session.backend().categories().first(), QString("Length"));
+        QVERIFY(write(dir.path() + "/language", "da\n"));
+        QTRY_VERIFY(session.backend().categories().first() != QString("Length"));
 
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
-        QCoreApplication::removeTranslator(&translator);
     }
 };
 

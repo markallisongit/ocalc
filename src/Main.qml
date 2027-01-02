@@ -26,29 +26,9 @@ ApplicationWindow {
     readonly property color fg: theme.foreground
     readonly property color accent: theme.accent
     readonly property color paper: theme.background
-    readonly property color muted: mix(fg, 0.72)
-    readonly property color ink: readable(accent, mix(accent,0.17))
-    readonly property color clearInk: readable(theme.colors.red || fg, mix(fg,0.055))
-    function linear(v: real): real {
-        return v <= 0.04045 ? v/12.92 : Math.pow((v+0.055)/1.055,2.4)
-    }
-    function luminance(c: color): real {
-        return 0.2126*linear(c.r)+0.7152*linear(c.g)+0.0722*linear(c.b)+0.05
-    }
-    function readable(c: color, surface: color): color {
-        const bg = luminance(surface)
-        for (let i=0; i<10; ++i) {
-            const ratio = luminance(c)/bg
-            if (ratio>=4.5 || ratio<=1/4.5) return c
-            c = Qt.tint(c, Qt.rgba(fg.r,fg.g,fg.b,0.18))
-        }
-        return fg
-    }
-    function mix(c: color, amount: real): color {
-        return Qt.tint(paper, Qt.rgba(c.r,c.g,c.b,amount))
-    }
-    readonly property var categories: [qsTr("Length"),qsTr("Speed"),qsTr("Temperature"),qsTr("Mass"),
-        qsTr("Volume"),qsTr("Area"),qsTr("Time"),qsTr("Data"),qsTr("Energy"),qsTr("Pressure"),qsTr("Angle"),qsTr("Power")]
+    readonly property color muted: theme.muted
+    readonly property color ink: theme.ink
+    readonly property color clearInk: theme.clearInk
     property bool inverse: false
     readonly property var pad: mode === 0 ?
         ["%","CE","C","⌫","1/x","x²","√","÷","7","8","9","×","4","5","6","−","1","2","3","+","±","0",".","="] :
@@ -64,7 +44,9 @@ ApplicationWindow {
         ["7","8","9","⌫","4","5","6","C","1","2","3","±","0",".","00","copy"]
 
     function act(k: string) {
-        if (k === "swap") spin.restart()
+        if (k === "swap") { spin.restart(); copied.stop(); backend.swapUnits(); return }
+        if (k === "clearHistory") { copied.stop(); backend.clearHistory(); return }
+        if (k === "DEG" || k === "RAD") { copied.stop(); backend.toggleAngleUnit(); return }
         if (k === "=" && !converting) settle.restart()
         if (k !== "copy") copied.stop()
         if (k === "2nd") inverse = !inverse
@@ -76,9 +58,9 @@ ApplicationWindow {
     Timer { id: copied; interval: 900 }
     Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
     Shortcut { sequence: "Ctrl+W"; onActivated: Qt.quit() }
-    Shortcut { sequence: "Ctrl+1"; onActivated: backend.select(0,0) }
-    Shortcut { sequence: "Ctrl+2"; onActivated: backend.select(0,1) }
-    Shortcut { sequence: "Ctrl+3"; onActivated: backend.select(0,2) }
+    Shortcut { sequence: "Ctrl+1"; onActivated: backend.setMode(0) }
+    Shortcut { sequence: "Ctrl+2"; onActivated: backend.setMode(1) }
+    Shortcut { sequence: "Ctrl+3"; onActivated: backend.setMode(2) }
     Shortcut { sequence: "Ctrl+C"; onActivated: act("copy") }
     Shortcut { sequence: "Ctrl+V"; onActivated: backend.paste() }
     Shortcut { sequence: "Ctrl+H"; enabled: !converting; onActivated: showList(4) }
@@ -97,8 +79,7 @@ ApplicationWindow {
             onActivated: {
                 const k = ({"-":"−","*":"×","/":"÷",",":".","Return":"=","Enter":"=","Space":"=",
                             "Backspace":"⌫","Delete":"CE","F9":"±"})[modelData] || modelData
-                if (converting && k==="−") act("±")
-                else if (mode === 1 || !"^()".includes(k)) act(k)
+                act(k)
             }
         }
     }
@@ -241,7 +222,7 @@ ApplicationWindow {
     component Rule: Rectangle {
         height: 1
         width: parent.width
-        color: mix(fg,0.135)
+        color: theme.mix(fg,0.135)
     }
     Item {
         id: frame
@@ -272,7 +253,7 @@ ApplicationWindow {
                     width: parent.width*0.47
                     anchors.right: parent.right
                     alignedRight: true
-                    text: categories[backend.category]
+                    text: backend.categories[backend.category] || ""
                     menu: 1
                     tone: ink
                 }
@@ -380,11 +361,11 @@ ApplicationWindow {
                         model: visible ? backend.history : []
                         ScrollBar.vertical: ScrollBar {}
                         delegate: Key {
-                            required property string modelData
+                            required property var modelData
                             required property int index
                             width: ListView.view.width
                             height: base*2.8
-                            text: modelData
+                            text: modelData.text
                             onClicked: backend.recall(index)
                             contentItem: Item {
                                 Readout {
@@ -392,14 +373,14 @@ ApplicationWindow {
                                     height: parent.height
                                     horizontalAlignment: Text.AlignLeft
                                     color: muted
-                                    text: modelData.slice(0,modelData.lastIndexOf(" = "))
+                                    text: modelData.expression
                                     font.pixelSize: base*1.1
                                 }
                                 Readout {
                                     width: parent.width*0.42
                                     height: parent.height
                                     anchors.right: parent.right
-                                    text: modelData.slice(modelData.lastIndexOf(" = ")+3)
+                                    text: modelData.result
                                     font.pixelSize: base*1.3
                                 }
                             }
@@ -472,7 +453,7 @@ ApplicationWindow {
                         anchors.centerIn: parent
                         text: qsTr("Swap units")
                         mark: "M7 20V4L3 8M17 4v16l4-4"
-                        fill: mix(accent,0.14)
+                        fill: theme.mix(accent,0.14)
                         tone: ink
                         width: Math.min(conversion.height*0.28,base*2.9)
                         onClicked: act("swap")
@@ -506,7 +487,7 @@ ApplicationWindow {
                     text: modelData==="copy" ? (copied.running ? "✓" : qsTr("Copy")) :
                           modelData==="^" ? "xʸ" : modelData
                     Accessible.name: text
-                    fill: primary ? accent : op ? mix(accent,0.17) : mix(fg,numeric?0.115:0.055)
+                    fill: primary ? accent : op ? theme.mix(accent,0.17) : theme.mix(fg,numeric?0.115:0.055)
                     tone: primary ? theme.accentForeground : op || modelData==="DEG" || modelData==="RAD" ? ink :
                           modelData==="C" ? clearInk : fg
                     size: Math.round(base * (modelData==="copy" ? 1.12 :
@@ -529,8 +510,11 @@ ApplicationWindow {
     function choose(index: int) {
         if (index<0) return
         copied.stop()
-        if (field===4) backend.recall(index)
-        else if (field) backend.select(field===5 ? 0 : field,index)
+        if (field===1) backend.setCategory(index)
+        else if (field===2) backend.setFromUnit(index)
+        else if (field===3) backend.setToUnit(index)
+        else if (field===4) backend.recall(index)
+        else if (field===5) backend.setMode(index)
         help.close()
     }
     Popup {
@@ -552,7 +536,7 @@ ApplicationWindow {
             NumberAnimation { property: "scale"; from: 0.98; to: 1; easing.type: Easing.OutCubic; duration: 140 }
         }
         exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: 85 } }
-        background: Rectangle { color: mix(fg,0.045); radius: theme.radius; border.color: mix(fg,0.21) }
+        background: Rectangle { color: theme.mix(fg,0.045); radius: theme.radius; border.color: theme.mix(fg,0.21) }
         contentItem: ColumnLayout {
             LayoutMirroring.enabled: win.rtl
             LayoutMirroring.childrenInherit: true
@@ -593,22 +577,23 @@ ApplicationWindow {
                 model: field===0 ? [qsTr("Modes  ·  Ctrl + 1 / 2 / 3"),qsTr("Swap units  ·  Ctrl + R"),qsTr("Edit other value  ·  Ctrl + I"),qsTr("History  ·  Ctrl + H"),qsTr("Units  ·  Ctrl + U"),
                     qsTr("Copy / Paste  ·  Ctrl + C / V"),qsTr("Clear  ·  Esc"),qsTr("Change sign  ·  F9"),
                     qsTr("Equals  ·  Enter"),qsTr("Shortcuts  ·  F1"),qsTr("Quit  ·  Ctrl + Q")] :
-                    field===1 ? categories : field===4 ? backend.history : field===5 ? modes : backend.names
+                    field===1 ? backend.categories : field===4 ? backend.history : field===5 ? modes : backend.names
                 delegate: Key {
                     id: option
-                    required property string modelData
+                    required property var modelData
                     required property int index
+                    readonly property string label: field===4 ? modelData.text : modelData
                     readonly property bool selected: index===help.selection
                     width: list.width
                     height: help.rowHeight
-                    text: modelData
-                    fill: ListView.isCurrentItem ? mix(accent,0.16) : "transparent"
+                    text: label
+                    fill: ListView.isCurrentItem ? theme.mix(accent,0.16) : "transparent"
                     onClicked: choose(index)
                     contentItem: RowLayout {
                         Item { implicitWidth: 5 }
                         Glyph { visible: field===5; path: glyphs[option.index] || "" }
                         Text {
-                            text: option.modelData
+                            text: option.label
                             color: option.selected ? ink : fg
                             font.pixelSize: base
                             fontSizeMode: Text.HorizontalFit

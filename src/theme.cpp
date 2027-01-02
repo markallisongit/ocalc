@@ -9,6 +9,7 @@
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QSettings>
+#include <algorithm>
 #include <cmath>
 
 namespace {
@@ -42,11 +43,24 @@ double luminance(const QColor &c) {
     return .2126 * linear(c.redF()) + .7152 * linear(c.greenF()) + .0722 * linear(c.blueF());
 }
 
+QColor tintOver(const QColor &base, const QColor &tint, double amount) {
+    const double a = std::clamp(amount, 0.0, 1.0);
+    return QColor::fromRgbF(
+        tint.redF() * a + base.redF() * (1.0 - a),
+        tint.greenF() * a + base.greenF() * (1.0 - a),
+        tint.blueF() * a + base.blueF() * (1.0 - a),
+        1.0);
+}
+
 } // namespace
 
-Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, const QString &hyprlandEvents)
+Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, const QString &hyprlandEvents,
+             const QString &configDirectory)
     : QObject(parent),
-      m_directory(directory.isEmpty() ? QDir::homePath() + "/.local/state/omarchy/current" : directory) {
+      m_directory(directory.isEmpty() ? QDir::homePath() + "/.local/state/omarchy/current" : directory),
+      m_configDirectory(!configDirectory.isEmpty() ? configDirectory
+                        : directory.isEmpty()      ? QDir::homePath() + "/.config/omarchy"
+                                                   : directory + "/config") {
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(80);
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] { m_debounce.start(); });
@@ -187,6 +201,22 @@ QColor Theme::accentForeground() const {
     return luminance(accent()) > .179 ? QColor("black") : QColor("white");
 }
 
+QColor Theme::mix(const QColor &tint, double amount) const {
+    return tintOver(background(), tint, amount);
+}
+
+QColor Theme::readable(QColor candidate, const QColor &surface) const {
+    const double bg = luminance(surface) + 0.05;
+    const QColor fg = foreground();
+    for (int i = 0; i < 10; ++i) {
+        const double ratio = (luminance(candidate) + 0.05) / bg;
+        if (ratio >= 4.5 || ratio <= 1.0 / 4.5)
+            return candidate;
+        candidate = tintOver(candidate, fg, 0.18);
+    }
+    return fg;
+}
+
 void Theme::reload() {
     const auto paths = m_watcher.files() + m_watcher.directories();
     if (!paths.isEmpty())
@@ -200,7 +230,7 @@ void Theme::reload() {
         ancestor = QFileInfo(ancestor).absolutePath();
     QStringList candidates{ancestor, QFileInfo(ancestor).absolutePath(), m_directory,
                            m_directory + "/theme", m_directory + "/theme/colors.toml"};
-    const QString config = QDir::homePath() + "/.config/omarchy";
+    const QString &config = m_configDirectory;
     const QString shell = config + "/shell.toml";
     const QString defaults = m_directory + "/theme/shell.toml";
     candidates << config << shell << defaults;
