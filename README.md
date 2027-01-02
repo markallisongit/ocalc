@@ -2,7 +2,7 @@
 
 A lightweight C++ and Qt Quick calculator and unit converter for Omarchy. It follows your desktop theme and language live and rearranges the keypad as you resize the window.
 
-![Ocalc in a wide tile](docs/ocalc.png)
+https://github.com/user-attachments/assets/cfbeb958-9fdb-4a46-ac5a-f0a958d56eb7
 
 ## Install or update on Omarchy
 
@@ -21,7 +21,7 @@ Open **Ocalc** from the app launcher with **Super + Space**.
 
 Switch between Standard, Scientific and Convert with `Ctrl+1`, `Ctrl+2` and `Ctrl+3`. In Convert, select either value to edit it (`Ctrl+I`) or press `Ctrl+R` to swap units. `Ctrl+H` opens session history. `F1` shows all shortcuts.
 
-[Convert preview](docs/convert.png) · [Theme gallery](docs/themes.png)
+[Wide tile preview](docs/ocalc.png) · [Convert preview](docs/convert.png) · [Theme gallery](docs/themes.png)
 
 ## Build from source
 
