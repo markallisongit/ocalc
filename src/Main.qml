@@ -159,13 +159,16 @@ ApplicationWindow {
         id: pick
         property int menu
         property string mark
-        property bool alignedRight: false
-        height: Math.max(34,base*2.6)
+        property real maxWidth: 220
+        readonly property int padX: Math.max(8, Math.round(base * 0.65))
+        readonly property real chromeWidth: padX * 2 + (mark !== "" ? base + 12 : 0) + arrow.width + 6
+        width: Math.min(maxWidth, Math.ceil(contentRow.implicitWidth + padX * 2))
+        height: Math.max(32, Math.round(base * 2.5))
         onClicked: showList(menu)
         contentItem: Item {
             Row {
-                anchors.verticalCenter: parent.verticalCenter
-                x: (pick.alignedRight !== win.rtl) ? parent.width-width : 0
+                id: contentRow
+                anchors.centerIn: parent
                 spacing: 6
                 Glyph {
                     visible: pick.mark !== ""
@@ -173,9 +176,10 @@ ApplicationWindow {
                     anchors.verticalCenter: parent.verticalCenter
                 }
                 Text {
+                    id: label
                     text: pick.text
                     color: pick.tone
-                    width: Math.min(implicitWidth,Math.max(1,pick.width-(pick.mark ? base+18 : 6)-arrow.width))
+                    width: Math.min(implicitWidth, Math.max(1, pick.maxWidth - pick.chromeWidth))
                     font.pixelSize: pick.size
                     font.weight: Font.DemiBold
                     fontSizeMode: Text.HorizontalFit
@@ -242,7 +246,8 @@ ApplicationWindow {
                 Picker {
                     objectName: "modePicker"
                     anchors.left: parent.left
-                    width: Math.min(220, parent.width*(converting ? 0.51 : 0.65))
+                    anchors.verticalCenter: parent.verticalCenter
+                    maxWidth: Math.min(220, parent.width*(converting ? 0.51 : 0.65))
                     text: modes[mode]
                     size: base+2
                     mark: glyphs[mode]
@@ -250,9 +255,9 @@ ApplicationWindow {
                 }
                 Picker {
                     visible: converting
-                    width: parent.width*0.47
                     anchors.right: parent.right
-                    alignedRight: true
+                    anchors.verticalCenter: parent.verticalCenter
+                    maxWidth: parent.width*0.47
                     text: backend.categories[backend.category] || ""
                     menu: 1
                     tone: ink
@@ -408,10 +413,9 @@ ApplicationWindow {
                                 height: conversion.stacked ? Math.min(parent.height-24,base*8.2) : parent.height
                                 Picker {
                                     objectName: "unit"+index
-                                    alignedRight: conversion.stacked
-                                    width: conversion.stacked ? parent.width : parent.width*0.44
-                                    height: conversion.stacked ? parent.height*0.32 : parent.height*0.8
-                                    y: conversion.stacked ? 0 : parent.height*0.1
+                                    x: (conversion.stacked !== win.rtl) ? parent.width - width : 0
+                                    y: conversion.stacked ? 0 : Math.round((parent.height - height) / 2)
+                                    maxWidth: conversion.stacked ? parent.width : parent.width*0.44
                                     text: backend.names[unit] || ""
                                     size: base+1
                                     menu: 2+index
